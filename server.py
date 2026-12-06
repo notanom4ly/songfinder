@@ -90,6 +90,14 @@ class Handler(BaseHTTPRequestHandler):
             with open(os.path.join(web_dir(), "index.html"), encoding="utf-8") as f:
                 html = f.read().replace('<script>\n"use strict";', INJECT, 1)
             return self._send(200, html.encode(), "text/html; charset=utf-8")
+        static = {".png": "image/png", ".ico": "image/x-icon", ".json": "application/json"}
+        name = path.lstrip("/")
+        ext = os.path.splitext(name)[1]
+        if ext in static and "/" not in name and ".." not in name:
+            f = os.path.join(web_dir(), name)
+            if os.path.isfile(f):
+                with open(f, "rb") as fh:
+                    return self._send(200, fh.read(), static[ext])
         if path == "/api/hello":
             return self._json({"app": APP_ID})
         if path == "/api/ping":

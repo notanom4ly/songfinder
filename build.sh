@@ -5,6 +5,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$ROOT/dist"
 if [ "$1" != "apk" ]; then
+  mkdir -p /run/user/$(id -u) && chmod 700 /run/user/$(id -u)  # Wine crashes without it
   export WINEPREFIX=${WINEPREFIX:-/opt/winbuild/prefix} WINEDEBUG=-all
   B="$WINEPREFIX/drive_c/build"; rm -rf "$B"; mkdir -p "$B"
   cp -r "$ROOT"/{songfinder.py,media.py,server.py,web,assets} "$B"/
