@@ -105,7 +105,8 @@ class Handler(BaseHTTPRequestHandler):
             HAD_PING[0] = True
             return self._json({"ok": True})
         if path == "/api/show":
-            threading.Thread(target=open_window, args=(self.server.server_port,), daemon=True).start()
+            if not bring_to_front():
+                threading.Thread(target=open_window, args=(self.server.server_port,), daemon=True).start()
             return self._json({"ok": True})
         if path.startswith("/api/job/"):
             job = JOBS.get(path.rsplit("/", 1)[1])
@@ -169,6 +170,72 @@ def open_window(port):
     return None
 
 
+NATIVE = {"win": None}
+
+
+def run_native_window(port) -> bool:
+    """Own app window (WebView2) so the taskbar shows SongFinder's icon. False if unavailable."""
+    try:
+        import webview
+    except Exception as e:  # noqa: BLE001
+        log(f"pywebview unavailable: {e}")
+        return False
+    try:
+        icon = os.path.join(songfinder.resource_dir(), "icon.ico")
+        win = webview.create_window("SongFinder", f"http://{HOST}:{port}/", width=560, height=900,
+                                    min_size=(380, 560), background_color="#F4F5FB")
+        NATIVE["win"] = win
+        webview.start(gui="edgechromium", private_mode=False,
+                      storage_path=os.path.join(data_dir(), "webview2"), icon=icon)
+        # wait for running recognitions? no: window closed -> quit
+        return True
+    except Exception as e:  # noqa: BLE001
+        log(f"native window failed, falling back to browser window: {e}")
+        NATIVE["win"] = None
+        return False
+
+
+def native_cmd(port):
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--native-window", str(port)]
+    return [sys.executable, os.path.abspath(__file__), "--native-window", str(port)]
+
+
+def run_native_child(port) -> bool:
+    """Run the native window in a child process, so a missing WebView2/.NET can never crash us.
+
+    Returns True when the window was used and has been closed, False to fall back to Edge."""
+    try:
+        child = subprocess.Popen(native_cmd(port))
+    except OSError as e:
+        log(f"native child failed to start: {e}")
+        return False
+    started = time.time()
+    while child.poll() is None:
+        time.sleep(0.5)
+    code = child.returncode
+    if code == 0:
+        return True
+    log(f"native window exited with {code} after {time.time() - started:.1f}s")
+    # crashed right away -> fall back; crashed later -> also reopen in the browser window
+    return False
+
+
+def bring_to_front():
+    if os.name != "nt":
+        return False
+    try:
+        import winicon
+        import ctypes
+        wins = winicon.find_windows()
+        for h in wins:
+            ctypes.windll.user32.ShowWindow(h, 9)  # SW_RESTORE
+            ctypes.windll.user32.SetForegroundWindow(h)
+        return bool(wins)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def existing_instance():
     for port in PORTS:
         try:
@@ -200,6 +267,9 @@ def main():
     if "--no-window" in sys.argv:
         print(f"http://{HOST}:{port}/")
         httpd_thread_wait()
+        return
+    if os.name == "nt" and "--edge" not in sys.argv and run_native_child(port):
+        httpd.shutdown()
         return
     proc = open_window(port)
     stop_icon = threading.Event()
@@ -234,4 +304,7 @@ def httpd_thread_wait():
 
 
 if __name__ == "__main__":
+    if "--native-window" in sys.argv:
+        p = int(sys.argv[sys.argv.index("--native-window") + 1])
+        sys.exit(0 if run_native_window(p) else 3)
     main()
