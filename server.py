@@ -49,13 +49,13 @@ INJECT = """<script>window.SF_PC=true;setInterval(()=>fetch('/api/ping').catch((
 "use strict";"""
 
 
-def run_job(job_id, url, time_str, lang):
+def run_job(job_id, url, time_str, lang, duration=None):
     job = JOBS[job_id]
 
     def progress(stage):
         job["stage"] = stage
     try:
-        job["result"] = songfinder.recognize(url, time_str, lang, progress=progress)
+        job["result"] = songfinder.recognize(url, time_str, lang, progress=progress, duration=duration)
     except SongFinderError as e:
         job["error"] = {"code": e.code, "detail": e.detail[:1000]}
         log(f"error {e.code}: {url} @ {time_str}: {e.detail[:300]}")
@@ -134,7 +134,8 @@ class Handler(BaseHTTPRequestHandler):
         for k in [k for k, v in JOBS.items() if v.get("done") and time.time() - v.get("finished", 0) > 600]:
             JOBS.pop(k, None)
         threading.Thread(target=run_job, daemon=True,
-                         args=(job_id, data.get("url", ""), str(data.get("time", "0")), data.get("lang", "de"))).start()
+                         args=(job_id, data.get("url", ""), str(data.get("time", "0")), data.get("lang", "de"),
+                               str(data.get("duration") or ""))).start()
         self._json({"job": job_id})
 
 

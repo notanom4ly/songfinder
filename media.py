@@ -113,6 +113,84 @@ def source_meta(info: dict) -> dict:
             "thumbnail": info.get("thumbnail"), "webpage_url": info.get("webpage_url")}
 
 
+# ---------------------------------------------------------------- scan range
+
+WINDOW = 12.0          # seconds per Shazam query
+DEFAULT_RANGE = 20.0   # scanned when no end time is given (3 overlapping windows)
+MAX_RANGE = 900.0      # 15 minutes
+MAX_WINDOWS = 45
+
+
+def parse_duration(s) -> float:
+    try:
+        d = float(str(s).strip().replace(",", "."))
+    except ValueError:
+        raise SongFinderError("bad_duration", str(s))
+    if d <= 0:
+        raise SongFinderError("bad_duration", str(s))
+    return d
+
+
+def plan_range(start: float, end: float | None) -> tuple[float, float]:
+    if end is None:
+        end = start + DEFAULT_RANGE
+    if end <= start:
+        raise SongFinderError("bad_range", f"{start}-{end}")
+    if end - start < 3:
+        end = start + 3
+    if end - start > MAX_RANGE:
+        raise SongFinderError("range_too_long", str(int(MAX_RANGE)))
+    return start, end
+
+
+def plan_windows(length: float) -> list[tuple[float, float]]:
+    """Overlapping windows (offset, duration) covering a range of `length` seconds."""
+    if length <= WINDOW + 0.5:
+        return [(0.0, length)]
+    if length <= 45:
+        step = 4.0
+    elif length <= 120:
+        step = 6.0
+    else:
+        step = max(WINDOW * 0.75, (length - WINDOW) / (MAX_WINDOWS - 1))
+    offs = []
+    o = 0.0
+    while o + WINDOW <= length + 0.01:
+        offs.append(round(o, 2))
+        o += step
+    if offs[-1] + WINDOW < length - 2:
+        offs.append(round(length - WINDOW, 2))
+    return [(x, WINDOW) for x in offs]
+
+
+def song_key(song: dict) -> str:
+    return (song.get("key") or f"{song.get('title')}|{song.get('artist')}").lower()
+
+
+def aggregate(range_start: float, length: float, results: list) -> dict:
+    """results: [(offset, duration, song|None), ...] -> overall result with voting."""
+    groups: dict[str, dict] = {}
+    for off, dur, song in results:
+        if not song:
+            continue
+        g = groups.setdefault(song_key(song), {"song": song, "votes": 0, "from": off, "to": off + dur})
+        g["votes"] += 1
+        g["from"] = min(g["from"], off)
+        g["to"] = max(g["to"], off + dur)
+    ordered = sorted(groups.values(), key=lambda g: g["from"])
+    best_votes = max((g["votes"] for g in ordered), default=0)
+    songs = []
+    for g in ordered:
+        item = dict(g["song"])
+        item.update(votes=g["votes"], start=round(range_start + g["from"], 1),
+                    end=round(range_start + min(g["to"], length), 1),
+                    uncertain=bool(g["votes"] == 1 and best_votes >= 3))
+        songs.append(item)
+    primary = max(songs, key=lambda x: (x["votes"], -x["start"])) if songs else None
+    return {"found": primary is not None, "song": primary, "songs": songs,
+            "windows": len(results), "matched": sum(1 for r in results if r[2])}
+
+
 # ---------------------------------------------------------------- Shazam
 
 USER_AGENTS = [
@@ -181,6 +259,7 @@ def parse_track(t: dict) -> dict:
         "shazam_url": t.get("url"),
         "apple_music": apple,
         "isrc": t.get("isrc"),
+        "key": str(t.get("key") or ""),
     }
 
 

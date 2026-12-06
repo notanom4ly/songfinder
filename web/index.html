@@ -35,6 +35,20 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 6px;font-weig
 input[type=text],input[type=url],select{width:100%;min-width:0;background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit;outline:none}
 input:focus,select:focus{border-color:var(--accent)}
 #time{width:110px;flex:none;text-align:center}
+.tr{gap:12px;align-items:flex-end}
+.durbox{display:flex;align-items:center;background:var(--input);border:1px solid var(--line);border-radius:10px;width:120px}
+.durbox:focus-within{border-color:var(--accent)}
+.durbox input{border:0!important;background:transparent!important;text-align:center;padding-right:2px}
+.durbox span{color:var(--muted);padding-right:12px;font-size:14px}
+.found{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line)}
+.found li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.found li.cur{font-weight:600}
+.found li.unc{opacity:.6}
+.found img{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--line);flex:none}
+.found .tm{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;flex:none;min-width:84px}
+.found .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.found .vt{font-size:12px;color:var(--muted);flex:none}
+.conf{font-size:13px;color:var(--muted);margin-top:8px}
 .btn{border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--line);color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
 .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;width:100%;padding:13px;font-size:16px;margin-top:12px}
 .btn.spotify{background:var(--ok);color:#fff}
@@ -101,11 +115,13 @@ ol.small{font-size:13px;color:var(--muted);padding-left:20px;margin:6px 0}
       <button type="button" class="btn" id="paste" data-i18n-title="paste"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></button>
     </div>
     <div style="height:12px"></div>
-    <label class="f" for="time" data-i18n="time">Zeitstelle</label>
-    <div class="row" style="align-items:center">
-      <input type="text" id="time" class="time" inputmode="numeric" placeholder="0:00">
-      <span class="hint" style="margin:0" data-i18n="timeHint"></span>
+    <div class="row tr">
+      <div><label class="f" for="time" data-i18n="time">Zeitstelle</label>
+        <input type="text" id="time" class="time" inputmode="numeric" placeholder="0:00"></div>
+      <div><label class="f" for="dur" data-i18n="dur">Dauer</label>
+        <div class="durbox"><input type="text" id="dur" inputmode="numeric" placeholder="20"><span data-i18n="sec">Sek.</span></div></div>
     </div>
+    <div class="hint" data-i18n="timeHint"></div>
     <button class="btn primary" id="go" type="submit" data-i18n="recognize">Lied erkennen</button>
   </form>
 
@@ -167,8 +183,10 @@ const VERSION = "2.0";
 
 /* ---------------------------------------------------------------- i18n */
 const T = {
- de:{link:"Link (YouTube, TikTok, SoundCloud, Instagram …)",linkPh:"https://www.youtube.com/watch?v=…",paste:"Einfügen",time:"Zeitstelle",
-  timeHint:"z. B. 1:23 – ab hier werden 12 Sekunden angehört",recognize:"Lied erkennen",history:"Verlauf",clear:"Löschen",
+ de:{link:"Link (YouTube, TikTok, SoundCloud, Instagram …)",linkPh:"https://www.youtube.com/watch?v=…",paste:"Einfügen",time:"Zeitstelle",dur:"Scan-Dauer",sec:"Sek.",
+  timeHint:"Ab der Zeitstelle wird so viele Sekunden gescannt (Standard 20, max. 900). Längerer Scan = genauer und findet auch mehrere Lieder.",
+  stRecN:"Lied wird erkannt … Abschnitt {i} von {n}",conf:"In {m} von {n} Abschnitten erkannt",moreSongs:"Alle Treffer im Bereich",unsure:"unsicher",
+  matches:"{v}×",recognize:"Lied erkennen",history:"Verlauf",clear:"Löschen",
   footer:"Erkennung über Shazam · Nur für den privaten Gebrauch",settings:"Einstellungen",language:"Sprache",theme:"Design",auto:"Auto",light:"Hell",dark:"Dunkel",
   copy:"Kopieren",copied:"Kopiert",connect:"Verbinden",disconnect:"Trennen",favPlaylist:"Lieblings-Playlist",newPlaylist:"Neue Playlist „SongFinder“",
   spSteps:["Öffne developer.spotify.com/dashboard und melde dich an.","„Create app“ → beliebiger Name, bei „Redirect URI“ die Adresse unten eintragen, „Web API“ anhaken, speichern.","Die „Client ID“ der App kopieren und hier einfügen → „Verbinden“."],
@@ -181,7 +199,7 @@ const T = {
   spAdded:"Zu „{p}“ hinzugefügt ✓",spDup:"Ist schon in „{p}“",spNotFound:"Auf Spotify nicht gefunden",spErr:"Spotify-Fehler: {e}",spConnected:"Mit Spotify verbunden ✓",
   spLoggedAs:"Angemeldet als {u}",spNeedConnect:"Erst in den Einstellungen mit Spotify verbinden.",plCreated:"Playlist erstellt ✓",choose:"– Playlist wählen –",
   pasteFail:"Einfügen nicht erlaubt – bitte mit Strg+V / lange drücken einfügen.",
-  err:{bad_url:"Das sieht nicht wie ein gültiger Link aus.",bad_time:"Die Zeitstelle verstehe ich nicht. Beispiele: 90, 1:30, 1:02:03.",
+  err:{bad_url:"Das sieht nicht wie ein gültiger Link aus.",bad_time:"Die Zeitstelle verstehe ich nicht. Beispiele: 90, 1:30, 1:02:03.",bad_duration:"Die Scan-Dauer muss eine Zahl in Sekunden sein, z. B. 30.",range_too_long:"Maximal 900 Sekunden (15 Minuten) pro Scan.",bad_range:"Die Scan-Dauer ist ungültig.",
    unsupported:"Diese Seite wird nicht unterstützt.",private:"Das Video ist privat, altersbeschränkt oder braucht eine Anmeldung.",
    drm:"Dieser Inhalt ist kopiergeschützt (DRM) und kann nicht angehört werden.",not_found:"Video nicht gefunden – vielleicht gelöscht oder der Link ist falsch.",
    rate_limited:"Die Seite blockt gerade zu viele Anfragen. Bitte in ein paar Minuten erneut versuchen.",
@@ -189,8 +207,10 @@ const T = {
    download_failed:"Das Video konnte nicht geladen werden.",no_audio:"An dieser Stelle gibt es keinen Ton (Zeit zu weit hinten?).",
    time_past_end:"Die Zeitstelle liegt hinter dem Ende (Länge: {d}).",shazam_failed:"Der Erkennungsdienst antwortet nicht. Bitte später erneut versuchen.",
    no_ffmpeg:"ffmpeg fehlt.",internal:"Unerwarteter Fehler."}},
- en:{link:"Link (YouTube, TikTok, SoundCloud, Instagram …)",linkPh:"https://www.youtube.com/watch?v=…",paste:"Paste",time:"Timestamp",
-  timeHint:"e.g. 1:23 – listens to 12 seconds from here",recognize:"Identify song",history:"History",clear:"Clear",
+ en:{link:"Link (YouTube, TikTok, SoundCloud, Instagram …)",linkPh:"https://www.youtube.com/watch?v=…",paste:"Paste",time:"Timestamp",dur:"Scan length",sec:"sec",
+  timeHint:"Scans this many seconds from the timestamp (default 20, max 900). Longer scan = more accurate and also finds several songs.",
+  stRecN:"Identifying song … section {i} of {n}",conf:"Recognised in {m} of {n} sections",moreSongs:"All matches in this range",unsure:"uncertain",
+  matches:"{v}×",recognize:"Identify song",history:"History",clear:"Clear",
   footer:"Recognition via Shazam · Personal use only",settings:"Settings",language:"Language",theme:"Theme",auto:"Auto",light:"Light",dark:"Dark",
   copy:"Copy",copied:"Copied",connect:"Connect",disconnect:"Disconnect",favPlaylist:"Favourite playlist",newPlaylist:"New playlist “SongFinder”",
   spSteps:["Open developer.spotify.com/dashboard and log in.","“Create app” → any name, add the address below as “Redirect URI”, tick “Web API”, save.","Copy the app's “Client ID”, paste it here → “Connect”."],
@@ -203,7 +223,7 @@ const T = {
   spAdded:"Added to “{p}” ✓",spDup:"Already in “{p}”",spNotFound:"Not found on Spotify",spErr:"Spotify error: {e}",spConnected:"Connected to Spotify ✓",
   spLoggedAs:"Logged in as {u}",spNeedConnect:"Connect Spotify in the settings first.",plCreated:"Playlist created ✓",choose:"– choose playlist –",
   pasteFail:"Paste not allowed – please use Ctrl+V / long press.",
-  err:{bad_url:"That doesn't look like a valid link.",bad_time:"I don't understand the timestamp. Examples: 90, 1:30, 1:02:03.",
+  err:{bad_url:"That doesn't look like a valid link.",bad_time:"I don't understand the timestamp. Examples: 90, 1:30, 1:02:03.",bad_duration:"The scan length must be a number of seconds, e.g. 30.",range_too_long:"At most 900 seconds (15 minutes) per scan.",bad_range:"The scan length is invalid.",
    unsupported:"This site isn't supported.",private:"The video is private, age-restricted or requires login.",
    drm:"This content is copy-protected (DRM) and can't be listened to.",not_found:"Video not found – maybe deleted, or the link is wrong.",
    rate_limited:"The site is blocking too many requests right now. Please try again in a few minutes.",
@@ -260,16 +280,16 @@ window.onBridgeEvent = function(ev){
   if (ev.stage) p.onStage(ev.stage);
   if (ev.done){ delete pending[ev.job]; ev.error ? p.reject(ev.error) : p.resolve(ev.result); }
 };
-function backendRecognize(url, time, onStage){
+function backendRecognize(url, time, duration, onStage){
   const job = "j" + Date.now() + Math.random().toString(36).slice(2,6);
   if (IS_ANDROID) {
     return new Promise((resolve, reject) => {
       pending[job] = {resolve, reject, onStage};
-      SongFinderAndroid.recognize(job, url, time, lang);
+      SongFinderAndroid.recognize(job, url, time, duration, lang);
     });
   }
   return (async () => {
-    const r = await fetch("/api/recognize", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({url, time, lang})});
+    const r = await fetch("/api/recognize", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({url, time, duration, lang})});
     const {job} = await r.json();
     for (;;) {
       await new Promise(r => setTimeout(r, 400));
@@ -304,6 +324,8 @@ $("#paste").onclick = async () => {
 
 let busy = false, lastRender = null;
 function setStage(st){
+  const m = /^recognize:(\d+)\/(\d+)$/.exec(st || "");
+  if (m){ $("#busyText").textContent = t("stRecN",{i:Math.min(+m[1]+1,+m[2]),n:m[2]}); ["#s1","#s2","#s3"].forEach(s=>$(s).classList.add("on")); return; }
   const map = {start:["stStart",0], info:["stInfo",1], audio:["stAudio",2], recognize:["stRec",3]};
   const [k, n] = map[st] || map.start;
   $("#busyText").textContent = t(k);
@@ -315,10 +337,12 @@ $("#form").onsubmit = async e => {
   if (!url){ toast(t("needUrl")); $("#url").focus(); return; }
   $("#url").value = url;
   const time = $("#time").value.trim() || "0";
+  const duration = $("#dur").value.trim() || "20";
+  store.set("dur", $("#dur").value.trim());
   busy = true; $("#go").disabled = true; $("#out").innerHTML = ""; lastRender = null;
   $("#busy").classList.remove("hidden"); setStage("start");
   try{
-    const res = await backendRecognize(url, time, setStage);
+    const res = await backendRecognize(url, time, duration, setStage);
     lastRender = () => renderResult(res, url);
     lastRender();
     if (res.found) addHistory(res, url);
@@ -336,22 +360,27 @@ function renderError(er){
   $("#out").innerHTML = `<div class="card err"><b>${esc(t("errTitle"))}</b><div style="margin-top:6px">${esc(msg)}</div>
     ${er.detail && er.code!=="time_past_end" ? `<details class="hint"><summary>${esc(t("details"))}</summary><div style="word-break:break-word">${esc(String(er.detail).slice(0,600))}</div></details>`:""}</div>`;
 }
-function renderResult(res, url){
+function renderResult(res, url, idx){
   const src = res.source || {};
-  const srcLine = src.title ? `<div class="src">${esc(t("source"))}: ${esc(src.title)}${src.uploader? " · "+esc(src.uploader):""} · ${esc(t("at"))} ${fmtTime(res.time||0)}</div>` : "";
+  const span = fmtTime(res.time||0) + (res.end && res.end - (res.time||0) > 1 ? "–" + fmtTime(res.end) : "");
+  const srcLine = src.title ? `<div class="src">${esc(t("source"))}: ${esc(src.title)}${src.uploader? " · "+esc(src.uploader):""} · ${esc(t("at"))} ${span}</div>` : "";
   if (!res.found){
     $("#out").innerHTML = `<div class="card"><b>${esc(t("notFound"))}</b><div class="hint">${esc(t("notFoundHint"))}</div>
       <div class="actions"><button class="btn small" id="later">${esc(t("tryLater"))}</button></div>${srcLine}</div>`;
-    $("#later").onclick = () => { $("#time").value = fmtTime((res.time||0) + 15); $("#go").click(); };
+    $("#later").onclick = () => { $("#time").value = fmtTime((res.end||res.time||0) + 1); $("#go").click(); };
     return;
   }
-  const s = res.song;
+  const songs = res.songs || [];
+  const s = (idx != null && songs[idx]) ? songs[idx] : res.song;
+  const conf = res.windows > 1 ? `<div class="conf">${esc(t("conf",{m:s.votes||res.matched,n:res.windows}))}</div>` : "";
+  const list = songs.length > 1 ? `<div class="conf" style="margin-top:14px;font-weight:600">${esc(t("moreSongs"))}</div><ul class="found">${songs.map((x,i)=>
+      `<li data-i="${i}" class="${x===s?"cur":""} ${x.uncertain?"unc":""}"><span class="tm">${fmtTime(x.start)}–${fmtTime(x.end)}</span><img src="${esc(x.cover||"")}" alt="" onerror="this.style.visibility='hidden'"><span class="nm">${esc(x.title)}<br><small style="color:var(--muted);font-weight:400">${esc(x.artist)}</small></span><span class="vt">${esc(t("matches",{v:x.votes}))}${x.uncertain? " · "+esc(t("unsure")):""}</span></li>`).join("")}</ul>` : "";
   const rows = [["album",s.album],["year",s.year],["genre",s.genre],["label",s.label]].filter(r=>r[1]);
   const q = encodeURIComponent(`${s.title} ${s.artist}`);
   $("#out").innerHTML = `<div class="card"><div class="result">
       <img class="cover" src="${esc(s.cover||"")}" alt="" onerror="this.style.visibility='hidden'">
       <div class="rt"><h2>${esc(s.title)}</h2><div class="artist">${esc(s.artist)}</div>
-      <dl>${rows.map(r=>`<dt>${esc(t(r[0]))}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl></div></div>
+      <dl>${rows.map(r=>`<dt>${esc(t(r[0]))}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl>${conf}</div></div>
       <div class="actions">
         <button class="btn spotify small" id="addPl"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.6 14.4a.6.6 0 0 1-.9.2c-2.4-1.5-5.4-1.8-9-1a.6.6 0 1 1-.3-1.2c3.9-.9 7.2-.5 9.9 1.1.3.2.4.6.3.9zm1.2-2.7a.8.8 0 0 1-1 .3c-2.8-1.7-7-2.2-10.3-1.2a.8.8 0 1 1-.4-1.5c3.8-1.1 8.4-.6 11.5 1.4.3.2.4.7.2 1zm.1-2.8C14.6 9 9.2 8.8 6.1 9.7a.9.9 0 1 1-.5-1.8c3.6-1.1 9.5-.9 13.2 1.3a.9.9 0 0 1-.9 1.7z"/></svg>${esc(t("addPl"))}</button>
         <button class="btn small" data-open="https://open.spotify.com/search/${q}">${esc(t("openSp"))}</button>
@@ -359,7 +388,8 @@ function renderResult(res, url){
         ${s.apple_music?`<button class="btn small" data-open="${esc(s.apple_music)}">Apple Music</button>`:""}
         <button class="btn small" data-open="https://www.youtube.com/results?search_query=${q}">YouTube</button>
         <button class="btn small" id="cp">${esc(t("copyInfo"))}</button>
-      </div>${srcLine}</div>`;
+      </div>${list}${srcLine}</div>`;
+  $("#out").querySelectorAll(".found li").forEach(li => li.onclick = () => { const i = +li.dataset.i; lastRender = () => renderResult(res, url, i); lastRender(); });
   $("#out").querySelectorAll("[data-open]").forEach(b => b.onclick = () => openExternal(b.dataset.open));
   $("#cp").onclick = () => copyText(`${s.artist} – ${s.title}` + (s.album? ` (${s.album}${s.year? ", "+s.year:""})`:""));
   $("#addPl").onclick = () => spotifyAdd(s);
@@ -502,6 +532,7 @@ $("#version").textContent = "SongFinder " + VERSION + (IS_ANDROID ? " · Android
 
 /* ---------------------------------------------------------------- init */
 applyTheme(); applyLang();
+$("#dur").value = store.get("dur", "") || "";
 if (!IS_ANDROID && (location.search.includes("code=") || location.search.includes("error="))) {
   const q = location.search; history.replaceState(null, "", "/"); spotifyHandleRedirect(q);
 }

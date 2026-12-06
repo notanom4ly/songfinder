@@ -12,13 +12,16 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
 
 from media import (SongFinderError, download_full, download_hls_section, format_headers,
-                   get_media_info, new_tempdir, parse_time, pick_format, shazam_request,
+                   aggregate, get_media_info, new_tempdir, parse_duration, parse_time, pick_format, plan_range,
+                   plan_windows, shazam_request,
                    source_meta)
 
 SAMPLE_RATE = 16000
@@ -246,28 +249,65 @@ def fetch_snippet(url: str, start: float, duration: float = SNIPPET_SECONDS, pro
     return pcm, meta
 
 
-def recognize(url: str, time_str="0", lang="de", progress=None) -> dict:
+def normalize(pcm: np.ndarray) -> np.ndarray:
+    """Bring quiet audio up to a normal level (the fingerprint uses absolute thresholds)."""
+    x = pcm.astype(np.float64)
+    rms = float(np.sqrt(np.mean(x * x))) if len(x) else 0.0
+    if rms < 1:
+        return pcm
+    gain = min(5200.0 / rms, 20.0)
+    if 0.8 < gain < 1.25:
+        return pcm
+    peak = float(np.max(np.abs(x)))
+    gain = min(gain, 32000.0 / peak) if gain > 1 else gain
+    return np.clip(x * gain, -32768, 32767).astype(np.int16)
+
+
+def recognize(url: str, time_str="0", lang="de", progress=None, duration=None) -> dict:
+    """Scan `duration` seconds starting at `time_str` (default: media.DEFAULT_RANGE)."""
     start = parse_time(time_str)
-    pcm, meta = fetch_snippet(url, start, progress=progress)
+    end = start + parse_duration(duration) if duration not in (None, "") else None
+    start, end = plan_range(start, end)
+    pcm, meta = fetch_snippet(url, start, end - start, progress=progress)
+    length = len(pcm) / SAMPLE_RATE
+    windows = plan_windows(length)
     if progress:
-        progress("recognize")
-    try:
-        song = shazam_lookup(pcm, lang)
-        if not song and len(pcm) > SAMPLE_RATE * 8:
-            # try the second half on its own (helps with speech at the start)
-            song = shazam_lookup(pcm[len(pcm) // 3:], lang)
-    except Exception as e:  # noqa: BLE001
-        raise SongFinderError("shazam_failed", str(e))
-    return {"found": bool(song), "song": song, "source": meta, "time": start}
+        progress(f"recognize:0/{len(windows)}")
+    done = [0]
+    errors = []
+    lock = threading.Lock()
+
+    def one(w):
+        off, dur = w
+        seg = normalize(pcm[int(off * SAMPLE_RATE):int((off + dur) * SAMPLE_RATE)])
+        song = None
+        try:
+            song = shazam_lookup(seg, lang)
+        except Exception as e:  # noqa: BLE001
+            errors.append(e)
+        with lock:
+            done[0] += 1
+            if progress:
+                progress(f"recognize:{done[0]}/{len(windows)}")
+        return off, dur, song
+
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        results = list(ex.map(one, windows))
+    if errors and len(errors) == len(windows):
+        raise SongFinderError("shazam_failed", str(errors[0]))
+    res = aggregate(start, length, results)
+    res.update(source=meta, time=start, end=round(start + length, 1))
+    return res
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("usage: songfinder.py URL [TIME]")
+        print("usage: songfinder.py URL [ZEITSTELLE] [SEKUNDEN]")
         sys.exit(1)
     try:
         res = recognize(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "0",
-                        progress=lambda s: print("..", s, file=sys.stderr))
+                        progress=lambda s: print("..", s, file=sys.stderr),
+                        duration=sys.argv[3] if len(sys.argv) > 3 else None)
         print(json.dumps(res, ensure_ascii=False, indent=2))
     except SongFinderError as e:
         print("Fehler:", e.code, e.detail[:300])

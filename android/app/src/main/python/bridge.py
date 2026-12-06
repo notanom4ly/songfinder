@@ -29,6 +29,27 @@ def parse_time(s):
         return _err(e)
 
 
+def plan(time_str, duration_str):
+    """-> {start, end} of the scan range."""
+    try:
+        start = media.parse_time(time_str)
+        end = start + media.parse_duration(duration_str) if str(duration_str).strip() else None
+        start, end = media.plan_range(start, end)
+        return json.dumps({"start": start, "end": end})
+    except Exception as e:  # noqa: BLE001
+        return _err(e)
+
+
+def windows(length):
+    return json.dumps({"windows": media.plan_windows(float(length))})
+
+
+def aggregate(range_start, length, results_json):
+    """results_json: [[offset, duration, song_or_null], ...]"""
+    res = media.aggregate(float(range_start), float(length), [tuple(r) for r in json.loads(results_json)])
+    return json.dumps(res)
+
+
 def prepare(url, start, duration, work_dir):
     """Resolve a link. Returns where Kotlin can read the audio from."""
     try:
