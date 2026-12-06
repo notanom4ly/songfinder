@@ -8,10 +8,10 @@ if [ "$1" != "apk" ]; then
   mkdir -p /run/user/$(id -u) && chmod 700 /run/user/$(id -u)  # Wine crashes without it
   export WINEPREFIX=${WINEPREFIX:-/opt/winbuild/prefix} WINEDEBUG=-all
   B="$WINEPREFIX/drive_c/build"; rm -rf "$B"; mkdir -p "$B"
-  cp -r "$ROOT"/{songfinder.py,media.py,server.py,web,assets} "$B"/
+  cp -r "$ROOT"/{songfinder.py,media.py,server.py,winicon.py,web,assets} "$B"/
   cp "${FFMPEG_EXE:-/opt/winbuild/ffmpeg.exe}" "$B"/ffmpeg.exe
   (cd "$B" && wine 'C:\py312\python.exe' -m PyInstaller --noconfirm --onefile --windowed --name SongFinder \
-     --icon 'assets\icon.ico' --add-data "web;web" --add-binary "ffmpeg.exe;." --collect-submodules yt_dlp \
+     --icon 'assets\icon.ico' --add-data "web;web" --add-data 'assets\icon.ico;.' --hidden-import winicon --add-binary "ffmpeg.exe;." --collect-submodules yt_dlp \
      --exclude-module tkinter server.py < /dev/null 2>&1 | cat > build.log)
   cp "$B/dist/SongFinder.exe" "$ROOT/dist/"
 fi

@@ -202,6 +202,12 @@ def main():
         httpd_thread_wait()
         return
     proc = open_window(port)
+    stop_icon = threading.Event()
+    if os.name == "nt":
+        import winicon
+        threading.Thread(target=winicon.watch, daemon=True,
+                         args=(os.path.join(songfinder.resource_dir(), "icon.ico"), data_dir(),
+                               sys.executable, stop_icon)).start()
     # Keep running while the window is open (or while the page keeps pinging).
     start = time.time()
     while True:
@@ -215,6 +221,7 @@ def main():
         limit = 20 if proc is not None else 180
         if (HAD_PING[0] and idle > limit) or (not HAD_PING[0] and time.time() - start > 120):
             break
+    stop_icon.set()
     httpd.shutdown()
 
 
